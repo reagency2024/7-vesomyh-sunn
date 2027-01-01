@@ -36,7 +36,29 @@ test("дни до первой отметки не учитываются", () =
   data.days["2026-10-28"] = { t: 1, quran: 1 };
   const st = monthStats(data, 2026, 9, d(2026, 10, 28));
   assert.equal(st.days, 1);
-  assert.equal(st.pct, 25);
+  assert.equal(st.pct, 20); // Коран 10 из возможных 50 (тахаджуд 15, Коран 10, духа 10, садака 15)
+});
+
+test("веса сунн: пост 30%, тахаджуд и садака по 15%, остальные по 10%", async () => {
+  const { SUNNAHS } = await import("../public/core.js");
+  assert.deepEqual(Object.fromEntries(SUNNAHS.map(s => [s.id, s.weight])),
+    { fast: 30, tahajjud: 15, quran: 10, duha: 10, sadaqa: 15, dawah: 10, hifz: 10 });
+  const data = emptyData();
+  // Неделя 9–15 ноября 2026: пн 9 и чт 12 — дни поста.
+  for (let i = 9; i <= 15; i++) data.days[`2026-11-${String(i).padStart(2, "0")}`] = { t: 1, quran: 1, duha: 1, dawah: 1, hifz: 1 };
+  data.days["2026-11-09"].fast = 1; // постился в один из двух дней
+  const st = monthStats(data, 2026, 10, d(2026, 11, 15));
+  // пост 30·½ + Коран, духа, да‘ват, заучивание по 10 = 55 из 100
+  assert.equal(Math.round(st.pct * 10) / 10, 55);
+  assert.equal(level(st.pct), 3);
+});
+
+test("день: полоска прогресса учитывает веса", () => {
+  const data = emptyData();
+  data.days["2026-11-09"] = { t: 1, fast: 1 };          // понедельник: пост — 30 из 100
+  data.days["2026-11-10"] = { t: 1, tahajjud: 1 };      // вторник: 15 из 70
+  assert.equal(dayStats(data, d(2026, 11, 9)).progress, 30);
+  assert.equal(Math.round(dayStats(data, d(2026, 11, 10)).progress * 10) / 10, 21.4);
 });
 
 test("слияние: побеждает более поздняя правка, мусор отбрасывается", () => {

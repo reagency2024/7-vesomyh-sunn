@@ -319,3 +319,9 @@ details.panel > summary { color: var(--ink); }
 .moved ol { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .moved a:not(.btn) { color: var(--ink); font-weight: 600; }
 .moved a.btn { text-decoration: none; color: var(--ink); }
+
+/* вес сунны в рейтинге */
+.weight {
+  display: inline-block; font-family: var(--f-body); font-size: .72rem; font-weight: 700;
+  color: var(--brass); background: var(--brass-soft); border-radius: 99px; padding: 1px 7px; vertical-align: 2px;
+}

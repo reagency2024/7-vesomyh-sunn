@@ -1,14 +1,15 @@
 // Общая логика трекера: используется и приложением, и сервером синхронизации.
 
+// weight: доля сунны в рейтинге месяца, в процентах (в сумме 100).
 export const SUNNAHS = [
-  { id: "fast",     title: "Пост",               sub: "понедельник и четверг" },
-  { id: "tahajjud", title: "Тахаджуд-намаз",     sub: "ночная молитва" },
-  { id: "quran",    title: "Коран после фаджра", sub: "чтение после утреннего намаза" },
-  { id: "duha",     title: "Духа-намаз",         sub: "утренняя молитва, 2–8 ракатов" },
-  { id: "sadaqa",   title: "Садака",             sub: "10% дохода" },
+  { id: "fast",     title: "Пост",               sub: "понедельник и четверг", weight: 30 },
+  { id: "tahajjud", title: "Тахаджуд-намаз",     sub: "ночная молитва", weight: 15 },
+  { id: "quran",    title: "Коран после фаджра", sub: "чтение после утреннего намаза", weight: 10 },
+  { id: "duha",     title: "Духа-намаз",         sub: "утренняя молитва, 2–8 ракатов", weight: 10 },
+  { id: "sadaqa",   title: "Садака",             sub: "10% дохода", weight: 15 },
   // since: дата, с которой сунна появилась в трекере; раньше этого дня она рейтинг не снижает.
-  { id: "dawah",    title: "Да‘ват",             sub: "хотя бы раз поговорить с кем-то об Исламе", since: "2026-11-05" },
-  { id: "hifz",     title: "Заучивание аятов",   sub: "выучить хотя бы один аят Корана", since: "2026-11-05" },
+  { id: "dawah",    title: "Да‘ват",             sub: "хотя бы раз поговорить с кем-то об Исламе", weight: 10, since: "2026-11-05" },
+  { id: "hifz",     title: "Заучивание аятов",   sub: "выучить хотя бы один аят Корана", weight: 10, since: "2026-11-05" },
 ];
 export const SUNNAH_IDS = SUNNAHS.map(s => s.id);
 
@@ -59,13 +60,19 @@ export const applicable = d => {
   return SUNNAHS.filter(s => (s.id !== "fast" || isFastDay(d)) && (!s.since || k >= s.since));
 };
 
+const sumWeights = list => list.reduce((s, x) => s + x.weight, 0);
+
 export function dayStats(data, d) {
   const rec = data.days[keyOf(d)] || {};
   const items = applicable(d);
-  const done = items.filter(s => rec[s.id]).length;
+  const doneItems = items.filter(s => rec[s.id]);
+  const done = doneItems.length;
   const ex = EXCUSE_IDS.includes(rec.ex) ? rec.ex : null;
-  // В день с уважительной причиной учитывается только сделанное.
-  return { done, total: ex ? done : items.length, possible: items.length, ex };
+  // progress — выполненный вес от всего возможного в этот день (для полоски дня);
+  // pct — то же для рейтинга: в день с уважительной причиной учитывается только сделанное.
+  const progress = items.length ? (sumWeights(doneItems) / sumWeights(items)) * 100 : 0;
+  const pct = ex ? (done ? 100 : null) : progress;
+  return { done, total: ex ? done : items.length, possible: items.length, ex, progress, pct };
 }
 
 // Учитываются дни месяца от начала пользования по сегодняшний (будущие дни не снижают рейтинг).
@@ -89,7 +96,16 @@ export function monthStats(data, y, m, today) {
       if (ok) { per[s.id].done++; done++; }
     }
   }
-  return { done, total, days, excused, per, pct: total ? (done / total) * 100 : null };
+  // Рейтинг: доля выполнения каждой сунны, взвешенная по её весу. Сунны, которых в этом
+  // месяце ещё не было (например, ни одного дня поста), в расчёт не входят.
+  let wsum = 0, wdone = 0;
+  for (const s of SUNNAHS) {
+    const p = per[s.id];
+    if (!p.total) continue;
+    wsum += s.weight;
+    wdone += s.weight * (p.done / p.total);
+  }
+  return { done, total, days, excused, per, pct: wsum ? (wdone / wsum) * 100 : null };
 }
 
 // Шкала рейтинга: >75 ярко-зелёный, >50 зелёный темнее, >25 ещё темнее, до 25 — чёрный.

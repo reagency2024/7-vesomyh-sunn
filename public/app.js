@@ -103,15 +103,15 @@ function renderToday() {
     return `<div class="item${off ? " off" : ""}">
       <button class="check" data-id="${s.id}" aria-pressed="${on}" ${off ? "disabled" : ""} aria-label="${s.title}">${CHECK_SVG}</button>
       <div class="body">
-        <div class="row"><strong class="title">${i + 1}. ${s.title}</strong>
+        <div class="row"><strong class="title">${i + 1}. ${s.title} <span class="weight num">${s.weight}%</span></strong>
           <button class="linkbtn" data-proof="${s.id}">Доводы</button></div>
         <span class="muted note">${sub}</span>
       </div></div>`;
   }).join("");
 
   const st = dayStats(data, d);
-  $("dayBar").style.width = `${(st.done / st.possible) * 100}%`;
-  $("dayCount").textContent = `${st.done} из ${st.possible}`;
+  $("dayBar").style.width = `${st.progress}%`;
+  $("dayCount").textContent = `${st.done} из ${st.possible} · ${Math.round(st.progress)}%`;
 
   const ex = st.ex;
   $("excuse").innerHTML = [{ id: "", title: "Нет" }, ...EXCUSES].map(e =>
@@ -164,12 +164,16 @@ function renderMonth() {
     <div class="pct num">${fmtPct(st.pct)}</div>
     <strong>${name}</strong>
     <span class="muted note">${hint}</span>
-    <span class="muted note num">Выполнено ${st.done} из ${st.total} · учтено дней: ${st.days}${st.excused ? ` · с уважительной причиной: ${st.excused}` : ""}</span>`;
+    <span class="muted note num">Выполнено ${st.done} из ${st.total} · учтено дней: ${st.days}${st.excused ? ` · с уважительной причиной: ${st.excused}` : ""}</span>
+    <span class="muted note">Рейтинг учитывает вес каждой сунны: пост — 30%, тахаджуд и садака — по 15%, остальные — по 10%.</span>`;
 
   $("breakdown").innerHTML = SUNNAHS.map(s => {
     const p = st.per[s.id];
     const pct = p.total ? (p.done / p.total) * 100 : 0;
-    return `<div class="bd"><span>${s.title}</span><span class="num muted">${p.done}/${p.total}</span>
+    const info = p.total
+      ? `${p.done}/${p.total} · ${(Math.round(s.weight * p.done / p.total * 10) / 10).toLocaleString("ru-RU")} из ${s.weight} баллов`
+      : (s.id === "fast" ? "дней поста ещё не было" : "ещё не учитывается");
+    return `<div class="bd"><span>${s.title} <span class="weight num">${s.weight}%</span></span><span class="num muted">${info}</span>
       <div class="bar"><i style="width:${pct}%"></i></div></div>`;
   }).join("");
 
@@ -188,7 +192,7 @@ function renderMonth() {
     if (fut) cls = "future";
     else if (ds.ex && ds.done === 0) cls = "exs";
     else if (d < start) cls = "lv0";
-    else cls = `lv${level(ds.total ? (ds.done / ds.total) * 100 : 0)}`;
+    else cls = `lv${level(ds.pct ?? 0)}`;
     const label = fut ? "впереди" : `${ds.done} из ${ds.possible}${ds.ex ? ", уважительная причина" : ""}`;
     html += `<button class="cell ${cls}${+d === +t ? " today" : ""}${isFastDay(d) ? " fd" : ""}" data-day="${keyOf(d)}"
       ${fut ? "disabled" : ""} aria-label="${i} ${MONTHS_GEN[m]}: ${label}">${i}</button>`;
